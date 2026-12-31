@@ -73,10 +73,15 @@ export default function SparklineChart({ initialSeries, currentUsd }: Props) {
 
   const first = data[0];
   const last = data[data.length - 1];
-  const change = first > 0 ? ((last - first) / first) * 100 : 0;
+  // NaN when the price is missing (data source down) — shown as "—", not 0%.
+  const change =
+    Number.isFinite(first) && Number.isFinite(last)
+      ? first > 0 ? ((last - first) / first) * 100 : 0
+      : NaN;
+  const hasChange = Number.isFinite(change);
   const positive = change >= 0;
-  const color = positive ? "#22C55E" : "#f87171";
-  const arrow = positive ? "▲" : "▼";
+  const color = !hasChange ? "#94a3b8" : positive ? "#22C55E" : "#f87171";
+  const arrow = !hasChange ? "" : positive ? "▲" : "▼";
 
   return (
     <div className="flex flex-col h-full w-full">
@@ -106,7 +111,7 @@ export default function SparklineChart({ initialSeries, currentUsd }: Props) {
               fontFamily: "var(--font-geist-mono), monospace",
             }}
           >
-            {arrow} {Math.abs(change).toFixed(2)}%{" "}
+            {arrow} {hasChange ? `${Math.abs(change).toFixed(2)}%` : "—"}{" "}
             <span className="text-white/45 ml-0.5">vs start</span>
           </span>
         </div>

@@ -12,13 +12,22 @@ interface TickerItem {
 
 export { type TickerItem };
 
+const MISSING = "—";
+
+/** "$" only in front of real numbers — never "$—". */
+function usd(n: number): string | undefined {
+  return Number.isFinite(n) ? "$" : undefined;
+}
+
 /**
  * Format a number for ticker display:
  * - Up to 100,000,000 (1억): show the full number with comma separators
  *   and up to 2 decimal places.
  * - 100M and above: abbreviate with "M" suffix, 2 decimals.
+ * - Missing (NaN, e.g. supply source down): "—".
  */
 function formatNum(n: number): string {
+  if (!Number.isFinite(n)) return MISSING;
   if (n >= 100_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
   return n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
@@ -42,12 +51,12 @@ export async function getTickerData(): Promise<TickerItem[]> {
         {
           label: "MARKET CAP",
           value: formatNum(priceData.marketCap),
-          prefix: "$",
+          prefix: usd(priceData.marketCap),
         },
         {
           label: "24H VOLUME",
           value: formatNum(priceData.tradingVolumeUSD),
-          prefix: "$",
+          prefix: usd(priceData.tradingVolumeUSD),
         },
       );
     }

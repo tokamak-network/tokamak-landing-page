@@ -10,6 +10,9 @@ const fetchTONPriceInfo = async () => {
     return JSON.parse(JSON.stringify(data).replace(/]|[[]/g, ""));
   } catch (error) {
     console.error("setPosts error:", error);
+    // Without the Upbit price nothing else can be computed — fail loudly
+    // instead of returning undefined (which used to surface as a TypeError).
+    throw error;
   }
 };
 
@@ -107,13 +110,30 @@ const get24hKrwCandles = async (): Promise<number[]> => {
   }
 };
 
+// Supply/staking come from price.api.tokamak.network, which is no longer
+// reachable. Don't let that take down the price (Upbit) or the build: use NaN
+// so every value derived from it (market cap, FDV, ratios…) renders as "—".
+const MISSING_STAKING = { currentStaked: NaN, DAOStaked: NaN };
+const MISSING_SUPPLY = {
+  totalCirculationSupply: NaN,
+  C1: NaN,
+  C2: NaN,
+  C3: NaN,
+  totalSupply: NaN,
+  burned: NaN,
+  vested: NaN,
+};
+
 export const fetchPriceDatas = async () => {
   const [priceInfo, krwToUsdRate, stakingVolume, suuplyInfo, krwCandles] =
     await Promise.all([
       fetchTONPriceInfo(),
       getUSDPrice(),
-      getStakingVolume(),
-      getSuuplyInfo(),
+      getStakingVolume().catch((error) => {
+        console.error("Staking data unavailable:", error);
+        return MISSING_STAKING;
+      }),
+      getSuuplyInfo().catch(() => MISSING_SUPPLY),
       get24hKrwCandles(),
     ]);
 

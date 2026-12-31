@@ -1,42 +1,31 @@
 import { NextRequest, NextResponse } from "next/server";
-import { initializeApp, getApps } from "firebase/app";
-import { getDatabase, ref, push } from "firebase/database";
 
-function getFirebaseApp() {
-  const existing = getApps();
-  if (existing.length > 0) return existing[0];
+/**
+ * Newsletter signup → Firebase Realtime Database `biweekly-report/email-list`.
+ *
+ * Uses the Realtime Database REST API (a plain `fetch` POST — the REST
+ * equivalent of the SDK's `push()`), unauthenticated exactly like the previous
+ * client-SDK call, so the database security rules see the same request.
+ *
+ * Why not the `firebase` SDK: it keeps a WebSocket open and reuses it across
+ * requests. Cloudflare Workers tie I/O to the request that created it, so a
+ * shared connection is unreliable there (workerd warns about cross-request
+ * promises). A stateless fetch works the same on Vercel and Workers.
+ * https://firebase.google.com/docs/reference/rest/database
+ */
+const DB_PATH = "biweekly-report/email-list";
 
-  const apiKey = process.env.NEXT_FIREBASE_API_KEY;
-  const authDomain = process.env.NEXT_FIREBASE_AUTH_DOMAIN;
-  const projectId = process.env.NEXT_FIREBASE_PROJECT_ID;
-  const storageBucket = process.env.NEXT_FIREBASE_STORAGE_BUCKET;
-  const messagingSenderId = process.env.NEXT_FIREBASE_MESSAGING_SENDER_ID;
-  const appId = process.env.NEXT_FIREBASE_APP_ID;
+function getEmailListUrl(): URL {
   const databaseURL = process.env.NEXT_FIREBASE_DATABASE_URL;
-
-  if (
-    !apiKey ||
-    !authDomain ||
-    !projectId ||
-    !storageBucket ||
-    !messagingSenderId ||
-    !appId ||
-    !databaseURL
-  ) {
+  if (!databaseURL) {
     throw new Error(
-      "Firebase configuration is incomplete. Please check your environment variables."
+      "Firebase configuration is incomplete. Please check NEXT_FIREBASE_DATABASE_URL."
     );
   }
-
-  return initializeApp({
-    apiKey,
-    authDomain,
-    projectId,
-    storageBucket,
-    messagingSenderId,
-    appId,
-    databaseURL,
-  });
+  // Keep any query string (the local emulator needs `?ns=<namespace>`).
+  const url = new URL(databaseURL);
+  url.pathname = `${url.pathname.replace(/\/+$/, "")}/${DB_PATH}.json`;
+  return url;
 }
 
 export async function POST(request: NextRequest) {
@@ -50,15 +39,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const app = getFirebaseApp();
-    const database = getDatabase(app);
-    const dbPath = `biweekly-report/email-list`;
-    const dbRef = ref(database, dbPath);
-
-    await push(dbRef, {
-      email: email,
-      subscribedAt: new Date().toISOString(),
+    const res = await fetch(getEmailListUrl(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: email,
+        subscribedAt: new Date().toISOString(),
+      }),
+      cache: "no-store",
     });
+    if (!res.ok) {
+      throw new Error(`Firebase REST ${res.status}: ${await res.text()}`);
+    }
 
     return NextResponse.json({
       success: true,

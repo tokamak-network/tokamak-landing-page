@@ -1107,15 +1107,17 @@ function GaugeWidget({
             fill="none"
             strokeLinecap="round"
           />
-          {/* Value arc */}
-          <path
-            d={arc(startPt, valuePt, valueDeg - START)}
-            stroke={color}
-            strokeWidth="16"
-            fill="none"
-            strokeLinecap="round"
-            style={{ filter: `drop-shadow(0 0 8px ${color})` }}
-          />
+          {/* Value arc (omitted when the value is missing) */}
+          {Number.isFinite(value) && (
+            <path
+              d={arc(startPt, valuePt, valueDeg - START)}
+              stroke={color}
+              strokeWidth="16"
+              fill="none"
+              strokeLinecap="round"
+              style={{ filter: `drop-shadow(0 0 8px ${color})` }}
+            />
+          )}
         </svg>
         {/* Center value */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none mt-2">

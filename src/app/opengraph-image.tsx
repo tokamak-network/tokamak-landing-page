@@ -1,6 +1,8 @@
 import { ImageResponse } from "next/og";
 
-export const runtime = "edge";
+// No `runtime = "edge"`: the OpenNext Cloudflare adapter does not support the
+// edge runtime. The image has no dynamic input, so Next prerenders it at build
+// time on both Vercel and Cloudflare.
 export const alt = "Tokamak Network — own the layer, own your privacy. A privacy-focused custom L2 on Ethereum.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";

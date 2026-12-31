@@ -1,0 +1,52 @@
+// Cloudflare Workers config for the OpenNext build.
+// Docs: https://opennext.js.org/cloudflare/get-started
+// Vercel ignores this file; it only matters for `npm run cf:*` and Workers Builds.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tokamak-landing-page",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-10",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      // Self-reference used by the revalidation queue; must match "name".
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "tokamak-landing-page"
+    }
+  ],
+  "r2_buckets": [
+    {
+      // ISR + fetch data cache. Create once before the first deploy:
+      //   npx wrangler r2 bucket create tokamak-landing-page-opennext-cache
+      "binding": "NEXT_INC_CACHE_R2_BUCKET",
+      "bucket_name": "tokamak-landing-page-opennext-cache"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        // Time-based ISR revalidation queue (SQLite-backed, works on Free plan).
+        "name": "NEXT_CACHE_DO_QUEUE",
+        "class_name": "DOQueueHandler"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DOQueueHandler"]
+    }
+  ],
+  "images": {
+    // next/image optimization via Cloudflare Images.
+    // https://opennext.js.org/cloudflare/howtos/image
+    "binding": "IMAGES"
+  },
+  "observability": {
+    "enabled": true
+  }
+}

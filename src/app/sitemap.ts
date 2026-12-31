@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { listReports } from "@/app/lib/reports/listReports";
+import { listReports } from "@/app/lib/reports/data";
 
 const BASE = "https://tokamak.network";
 

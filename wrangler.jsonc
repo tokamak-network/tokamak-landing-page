@@ -9,7 +9,10 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": {
     "directory": ".open-next/assets",
-    "binding": "ASSETS"
+    "binding": "ASSETS",
+    // Serve /reports/*.html as-is (default would 307-redirect to /reports/*),
+    // keeping the URLs listed in sitemap.xml and linked from the site.
+    "html_handling": "none"
   },
   "services": [
     {

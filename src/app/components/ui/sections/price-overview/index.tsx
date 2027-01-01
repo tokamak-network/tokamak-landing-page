@@ -1,5 +1,6 @@
 import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { fetchPriceDatas } from "@/app/api/price";
+import { fmtKrwPrice, fmtPct, fmtUsdPrice, pctChange } from "@/app/lib/price/format";
 import { LINKS } from "@/app/constants/links";
 import LazyVideo from "@/app/components/shared/LazyVideo";
 import InfoBadgeClient from "./InfoBadge";
@@ -75,13 +76,7 @@ const METRIC_TOOLTIPS: Record<string, string> = {
 };
 
 function fmtMoney(n: number, currency: "USD" | "KRW" = "USD"): string {
-  if (!Number.isFinite(n)) return "—";
-  const sym = currency === "USD" ? "$" : "₩";
-  const fixed = currency === "USD" ? 4 : 0;
-  return `${sym}${n.toLocaleString(undefined, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: fixed,
-  })}`;
+  return currency === "USD" ? fmtUsdPrice(n) : fmtKrwPrice(n);
 }
 
 function fmtCompactUSD(n: number): string {
@@ -99,17 +94,6 @@ function fmtCompactToken(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(2)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return n.toLocaleString();
-}
-
-function pctChange(current: number, base: number): number {
-  if (!Number.isFinite(current) || !Number.isFinite(base)) return NaN;
-  if (!base) return 0;
-  return ((current - base) / base) * 100;
-}
-
-/** "12.3%", or "—" when the value is missing (never "NaN%" or a fake 0%). */
-function fmtPct(n: number, digits: number): string {
-  return Number.isFinite(n) ? `${n.toFixed(digits)}%` : "—";
 }
 
 /** Safe number for CSS sizes / SVG geometry: missing values draw as empty. */

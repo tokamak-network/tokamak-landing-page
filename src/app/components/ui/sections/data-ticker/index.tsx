@@ -45,7 +45,7 @@ export async function getTickerData(): Promise<TickerItem[]> {
       items.push(
         {
           label: "TON",
-          value: priceData.tonPrice.current.usd.toFixed(2),
+          value: priceData.tonPrice.current.usd.toFixed(4),
           prefix: "$",
         },
         {

@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { fmtUsdPrice } from "@/app/lib/price/format";
 
 const RANGES = ["24h", "7d", "30d", "90d", "1y"] as const;
 type Range = (typeof RANGES)[number];
@@ -18,14 +19,6 @@ interface Props {
   initialSeries: number[];
   /** Spot price used as a fallback when the upstream returned nothing. */
   currentUsd: number;
-}
-
-function fmtUsd(n: number) {
-  if (!Number.isFinite(n)) return "—";
-  return `$${n.toLocaleString(undefined, {
-    minimumFractionDigits: 4,
-    maximumFractionDigits: 4,
-  })}`;
 }
 
 /**
@@ -101,7 +94,7 @@ export default function SparklineChart({ initialSeries, currentUsd }: Props) {
             className="text-white leading-none tracking-tight tabular-nums"
             style={{ fontWeight: 800, fontSize: "clamp(20px, 2.4vw, 30px)" }}
           >
-            {fmtUsd(currentUsd)}
+            {fmtUsdPrice(currentUsd)}
           </div>
           <span
             className="text-[10px] sm:text-[11px] font-semibold tracking-tight"
@@ -182,7 +175,7 @@ export default function SparklineChart({ initialSeries, currentUsd }: Props) {
                       boxShadow: `0 8px 20px -8px rgba(0,0,0,0.6), 0 0 12px ${color}33`,
                     }}
                   >
-                    <div style={{ color }}>{fmtUsd(v)}</div>
+                    <div style={{ color }}>{fmtUsdPrice(v)}</div>
                   </div>
                 );
               }}

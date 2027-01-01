@@ -145,8 +145,9 @@ export const fetchPriceDatas = async () => {
       get24hKrwCandles(),
     ]);
 
-  const usdCurrentPrice =
-    Math.round(priceInfo.trade_price * krwToUsdRate * 100) / 100;
+  // Unrounded on purpose: rounding here ($0.1955 -> $0.20) skewed the change %,
+  // market cap and FDV by ~2%. Round only when formatting for display.
+  const usdCurrentPrice = priceInfo.trade_price * krwToUsdRate;
 
   const tradingVolumeUSD = Math.floor(
     priceInfo.acc_trade_volume_24h * usdCurrentPrice

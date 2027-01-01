@@ -61,6 +61,20 @@ const REPO_DESCRIPTIONS: Record<string, string> = {
   "zk-card-wallet": "Card-backed wallet with JCOP signing and ZK circuits",
 };
 
+/**
+ * Repos that are private on GitHub (404 for visitors). The card stays, but the
+ * link is dropped. Applied after merging the reports, so it survives every
+ * regeneration of reports-data.json.
+ */
+const PRIVATE_REPOS = new Set([
+  "llm-api-gateway",
+  "oracle-battle",
+  "oracle-exchange",
+  "oracle-sdk",
+  "sheriff",
+  "trust-claim",
+]);
+
 /** Strip placeholder descriptions like "{name} component" */
 function resolveDescription(name: string, description: string): string {
   if (!description || description.toLowerCase().endsWith("component")) {
@@ -171,6 +185,12 @@ export async function getEcosystemData(): Promise<EcosystemData> {
             if (!existing.githubUrl && r.githubUrl) existing.githubUrl = r.githubUrl;
           }
         }
+      }
+    }
+
+    for (const entry of catMap.values()) {
+      for (const repo of entry.repos.values()) {
+        if (PRIVATE_REPOS.has(repo.name.toLowerCase())) repo.githubUrl = "";
       }
     }
 

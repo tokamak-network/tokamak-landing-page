@@ -118,6 +118,7 @@ Tokamak Network uses a seigniorage-based staking model where TON holders stake t
 
 ### Contracts
 
+- Staking app: https://staking.tokamak.network
 - Staking source code: https://github.com/tokamak-network/TokamakStaking
 - SEIG Manager: `0x0b55a0f463b6defb81c6063973763951712d0e5f`
 
@@ -135,6 +136,7 @@ Tokamak Network is governed by a DAO with on-chain proposal and voting mechanism
 
 ### Contracts
 
+- DAO app: https://dao.tokamak.network
 - DAO source code: https://github.com/tokamak-network/TokamakDAO
 - DAO Agenda Manager: `0xcD4421d082752f363E1687544a09d5112cD4f484`
 - DAO Committee Proxy: `0xDD9f0cCc044B0781289Ee318e5971b0139602C26`
@@ -168,7 +170,7 @@ Data from biweekly engineering report (Feb 16–28, 2026).
 | [sigil-voting](https://github.com/tokamak-network/sigil-voting) | On-chain voting system | +67,941 / -38,143 |
 | [ETH-RPG](https://github.com/tokamak-network/ETH-RPG) | Ethereum RPG game | +54,109 / -16,358 |
 | [nftgame-zk-dex](https://github.com/tokamak-network/nftgame-zk-dex) | NFT gaming with ZK DEX integration | +20,448 / -2,309 |
-| [sheriff](https://github.com/tokamak-network/sheriff) | Security monitoring component | +19,403 / -1,279 |
+| sheriff (private repository) | Security monitoring component | +19,403 / -1,279 |
 | [ECO-notion-migrator](https://github.com/tokamak-network/ECO-notion-migrator) | Ecosystem data migration tool | +6,525 / -13 |
 | [hr-candidate-screening](https://github.com/tokamak-network/hr-candidate-screening) | HR candidate screening | +2,824 / -145 |
 | [trh-sdk](https://github.com/tokamak-network/trh-sdk) | SDK for deploying custom L2 rollups | +2,206 / -32 |

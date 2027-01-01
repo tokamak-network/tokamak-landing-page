@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import LazyVideo from "@/app/components/shared/LazyVideo";
+import { LINKS } from "@/app/constants/links";
 
 interface Metric {
   label: string;
@@ -42,8 +43,8 @@ const FALLBACK_GOV: Metric[] = [
   { label: "Treasury", value: "—", suffix: "TON" },
 ];
 
-const STAKING_URL = "https://github.com/tokamak-network/TokamakStaking";
-const DAO_URL = "https://github.com/tokamak-network/TokamakDAO";
+const STAKING_URL = LINKS.STAKING;
+const DAO_URL = LINKS.DAO;
 
 const STATUS_COLOR: Record<string, { dot: string; text: string }> = {
   voting: { dot: "#4ade80", text: "Voting" },

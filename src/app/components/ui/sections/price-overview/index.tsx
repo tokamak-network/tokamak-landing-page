@@ -20,6 +20,8 @@ interface PriceData {
   circulatingSupply: number;
   /** Upbit-standard circulating (totalSupply minus DAO-held). */
   circulatingSuupplyUpbitStandard: number;
+  /** YYYY-MM-DD the supply file was actually generated; "" if unknown. */
+  supplyAsOf: string;
   burnedSupply: number;
   stakedVolume: number;
   stakedVolumeUSD: number;
@@ -129,6 +131,7 @@ const MISSING_PRICE_DATA: PriceData = {
   totalSupply: NaN,
   circulatingSupply: NaN,
   circulatingSuupplyUpbitStandard: NaN,
+  supplyAsOf: "",
   burnedSupply: NaN,
   stakedVolume: NaN,
   stakedVolumeUSD: NaN,
@@ -351,7 +354,7 @@ function PriceHero({
           <dd className="text-[12.5px] sm:text-[13.5px] text-white/85 leading-snug">
             Etherscan
             <span className="text-white/25 mx-2">·</span>
-            Tokamak supply API
+            TON-total-supply data
             <span className="text-white/25 mx-2">·</span>
             Upbit feed
           </dd>
@@ -546,7 +549,11 @@ function PriceSection({
         <SolidMetric
           label="Market Cap"
           value={fmtCompactUSD(data.marketCap)}
-          sub="circulating × price"
+          sub={
+            data.supplyAsOf
+              ? `circulating × price · supply as of ${data.supplyAsOf}`
+              : "circulating × price"
+          }
           palette={1}
           span="col-span-3 row-span-1 sm:col-span-2"
         />
@@ -554,7 +561,11 @@ function PriceSection({
         <SolidMetric
           label="Fully Diluted Valuation"
           value={fmtCompactUSD(data.fullyDilutedValuation)}
-          sub="all supply × price"
+          sub={
+            data.supplyAsOf
+              ? `total supply × price · supply as of ${data.supplyAsOf}`
+              : "all supply × price"
+          }
           palette={2}
           span="col-span-3 row-span-1 sm:col-span-2"
         />
@@ -643,6 +654,14 @@ function SupplySection({ data }: { data: PriceData }) {
             span="min-h-[170px]"
           />
         </div>
+        <p
+          className="text-white/45 text-[11px] sm:text-xs tracking-wide"
+          style={{ fontFamily: "var(--font-geist-mono), monospace" }}
+        >
+          {data.supplyAsOf
+            ? `Supply data as of ${data.supplyAsOf} (snapshot, not live) · price is real-time`
+            : "Supply data unavailable"}
+        </p>
       </div>
     </SectionShell>
   );

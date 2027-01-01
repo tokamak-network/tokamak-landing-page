@@ -50,43 +50,51 @@ const getStakingVolume = async () => {
   };
 };
 
-const getSuuplyInfo = async (): Promise<{
-  totalCirculationSupply: number;
-  C1: number;
-  C2: number;
-  C3: number;
-  totalSupply: number;
-  burned: number;
-  vested: number;
-}> => {
-  try {
-    const [circulationSupply, totalSupplyData] = await Promise.all([
-      fetch("https://price.api.tokamak.network/circulationSupply", {
-        next: { revalidate: 120 },
-      }).then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-        const text = await res.text();
-        return JSON.parse(text);
-      }),
-      fetch("https://price.api.tokamak.network/supply", {
-        next: { revalidate: 120 },
-      }).then(async (res) => {
-        if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
-        const text = await res.text();
-        return JSON.parse(text);
-      }),
-    ]);
+// Public static JSON published by tokamak-network/TON-total-supply (GitHub
+// Pages, no auth). Same source price.tokamak.network reads. Numbers are decimal
+// strings; `updated_at` is when the file was last regenerated — it can lag
+// behind today, so we surface it instead of implying the data is current.
+const SUPPLY_URL =
+  "https://tokamak-network.github.io/TON-total-supply/api/v1/supply.json";
 
-    return {
-      ...circulationSupply,
-      totalSupply: totalSupplyData.totalSupply,
-      burned: totalSupplyData.burnedValue,
-      vested: totalSupplyData.vestingAmount ?? 0,
-    };
-  } catch (error) {
-    console.error("Error fetching supply data:", error);
-    throw error;
+type SupplyInfo = {
+  /** total supply, TON */
+  totalSupply: number;
+  /** circulating supply (total - staked - locked), TON */
+  C1: number;
+  /** circulating, Upbit standard (staked counted as circulating), TON */
+  circulatingUpbit: number;
+  /** ISO date (YYYY-MM-DD) the supply data was actually generated; "" if unknown */
+  asOf: string;
+};
+
+const positive = (v: unknown): number => {
+  const n = typeof v === "string" ? parseFloat(v) : (v as number);
+  return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : NaN;
+};
+
+const getSuuplyInfo = async (): Promise<SupplyInfo> => {
+  const res = await fetch(SUPPLY_URL, { next: { revalidate: 600 } });
+  if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+  const data = await res.json();
+  const s = data?.supply ?? {};
+  const totalSupply = positive(s.total?.result);
+  let C1 = positive(s.circulating?.result);
+  let circulatingUpbit = positive(s["circulating-upbit"]?.result);
+  // Sanity: circulating can never exceed total. Treat violations as missing.
+  if (!Number.isFinite(totalSupply)) {
+    C1 = NaN;
+    circulatingUpbit = NaN;
+  } else {
+    if (C1 > totalSupply) C1 = NaN;
+    if (circulatingUpbit > totalSupply) circulatingUpbit = NaN;
   }
+  const asOf =
+    typeof data?.updated_at === "string" &&
+    /^\d{4}-\d{2}-\d{2}/.test(data.updated_at)
+      ? data.updated_at.slice(0, 10)
+      : "";
+  return { totalSupply, C1, circulatingUpbit, asOf };
 };
 
 /**
@@ -114,14 +122,11 @@ const get24hKrwCandles = async (): Promise<number[]> => {
 // reachable. Don't let that take down the price (Upbit) or the build: use NaN
 // so every value derived from it (market cap, FDV, ratios…) renders as "—".
 const MISSING_STAKING = { currentStaked: NaN, DAOStaked: NaN };
-const MISSING_SUPPLY = {
-  totalCirculationSupply: NaN,
-  C1: NaN,
-  C2: NaN,
-  C3: NaN,
+const MISSING_SUPPLY: SupplyInfo = {
   totalSupply: NaN,
-  burned: NaN,
-  vested: NaN,
+  C1: NaN,
+  circulatingUpbit: NaN,
+  asOf: "",
 };
 
 export const fetchPriceDatas = async () => {
@@ -133,7 +138,10 @@ export const fetchPriceDatas = async () => {
         console.error("Staking data unavailable:", error);
         return MISSING_STAKING;
       }),
-      getSuuplyInfo().catch(() => MISSING_SUPPLY),
+      getSuuplyInfo().catch((error) => {
+        console.error("Supply data unavailable:", error);
+        return MISSING_SUPPLY;
+      }),
       get24hKrwCandles(),
     ]);
 
@@ -174,29 +182,22 @@ export const fetchPriceDatas = async () => {
     totalSupplyUSD: Math.floor(suuplyInfo.totalSupply * usdCurrentPrice),
     circulatingSupply: suuplyInfo.C1,
     circulatingSupplyUSD: Math.floor(suuplyInfo.C1 * usdCurrentPrice),
-    circulatingSuupplyUpbitStandard:
-      suuplyInfo.totalSupply - stakingVolume.DAOStaked,
-    burnedSupply: suuplyInfo.burned,
-    burnedSupplyUSD: Math.floor(suuplyInfo.burned * usdCurrentPrice),
+    circulatingSuupplyUpbitStandard: suuplyInfo.circulatingUpbit,
+    supplyAsOf: suuplyInfo.asOf,
+    // Not provided by the supply file.
+    burnedSupply: NaN,
+    burnedSupplyUSD: NaN,
     stakedVolume: stakingVolume.currentStaked,
     stakedVolumeUSD: Math.floor(stakingVolume.currentStaked * usdCurrentPrice),
     DAOStakedVolume: stakingVolume.DAOStaked,
     DAOStakedVolumeUSD: Math.floor(stakingVolume.DAOStaked * usdCurrentPrice),
-    vestedSupply: suuplyInfo.vested,
-    vestedSupplyUSD: Math.floor(suuplyInfo.vested * usdCurrentPrice),
-    liquidity: {
-      c1: suuplyInfo.C1,
-      c2: suuplyInfo.C1 + suuplyInfo.C2,
-      c3: suuplyInfo.C1 + suuplyInfo.C2,
-      // c3: suuplyInfo.C1 + suuplyInfo.C2 + suuplyInfo.C3,
-    },
+    vestedSupply: NaN,
+    vestedSupplyUSD: NaN,
+    liquidity: { c1: suuplyInfo.C1, c2: NaN, c3: NaN },
     liquidityUSD: {
       c1: Math.floor(suuplyInfo.C1 * usdCurrentPrice),
-      c2: Math.floor((suuplyInfo.C1 + suuplyInfo.C2) * usdCurrentPrice),
-      c3: Math.floor((suuplyInfo.C1 + suuplyInfo.C2) * usdCurrentPrice),
-      // c3: Math.floor(
-      //   (suuplyInfo.C1 + suuplyInfo.C2 + suuplyInfo.C3) * usdCurrentPrice
-      // ),
+      c2: NaN,
+      c3: NaN,
     },
   };
 };

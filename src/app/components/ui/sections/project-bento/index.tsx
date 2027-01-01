@@ -143,12 +143,11 @@ const PRODUCTION_REPO_NAMES = new Set<string>([
 /**
  * Maps each production showcase clip to its corresponding ecosystem category.
  * Used to filter production cards when a category chip is selected — e.g.,
- * selecting "AI / ML" shows tokagent but hides toki/tonnel.
+ * selecting "AI / ML" shows tokagent but hides toki.
  */
 const PRODUCTION_ECOSYSTEM_CATEGORY: Record<string, string> = {
   toki: "Platform",
   tokagent: "AI / ML",
-  tonnel: "ZK",
   rolluphub: "Infra",
 };
 
@@ -162,9 +161,51 @@ const PROJECT_LIVE_URL: Record<string, string> = {
   tokamon: "https://tokamon-go.web.app/",
 };
 
+/** "" when the repo has no public page (private repo) — the card is then not a link. */
 function projectLinkFor(repo: RepoData): string {
+  return PROJECT_LIVE_URL[repo.name.toLowerCase()] || repo.githubUrl || "";
+}
+
+/**
+ * Card root for a repo tile. Renders a real link when the repo has a public
+ * page; otherwise a plain, non-interactive <div> (no href, not focusable, no
+ * hover affordance) so a dead card never looks or behaves like a link.
+ */
+function ProjectTileRoot({
+  project,
+  className,
+  style,
+  children,
+}: {
+  project: RepoData;
+  className: string;
+  style?: React.CSSProperties;
+  children: React.ReactNode;
+}) {
+  const href = projectLinkFor(project);
+  if (href) {
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        className={className}
+        style={style}
+      >
+        {children}
+      </a>
+    );
+  }
+  const staticClass = className
+    .split(/\s+/)
+    .filter(
+      (c) => c !== "group" && c !== "cursor-pointer" && !/^(group-)?hover:/.test(c)
+    )
+    .join(" ");
   return (
-    PROJECT_LIVE_URL[repo.name.toLowerCase()] || repo.githubUrl || "#"
+    <div className={staticClass} style={style}>
+      {children}
+    </div>
   );
 }
 
@@ -615,10 +656,8 @@ function ProjectTextTile({
 }) {
   const p = PALETTES[tile.palette];
   return (
-    <a
-      href={projectLinkFor(tile.project)}
-      target="_blank"
-      rel="noopener noreferrer"
+    <ProjectTileRoot
+      project={tile.project}
       className={`${span} relative rounded-2xl overflow-hidden group flex flex-col justify-between p-5 sm:p-6 transition-transform hover:scale-[1.01]`}
       style={{ background: p.bg, color: p.fg }}
     >
@@ -630,7 +669,9 @@ function ProjectTextTile({
           {tile.project.category}
         </span>
         <div className="flex items-center gap-2">
-          <ExternalLinkIcon className="opacity-50 group-hover:opacity-100 transition-opacity" />
+          {projectLinkFor(tile.project) && (
+            <ExternalLinkIcon className="opacity-50 group-hover:opacity-100 transition-opacity" />
+          )}
           <ActivityDot activity={tile.project.activity} />
         </div>
       </div>
@@ -663,7 +704,7 @@ function ProjectTextTile({
           </p>
         )}
       </div>
-    </a>
+    </ProjectTileRoot>
   );
 }
 
@@ -676,10 +717,8 @@ function ProjectImageTile({
 }) {
   const bg = pickCategoryBg(tile.project.category, tile.project.categoryIndex);
   return (
-    <a
-      href={projectLinkFor(tile.project)}
-      target="_blank"
-      rel="noopener noreferrer"
+    <ProjectTileRoot
+      project={tile.project}
       className={`${span} relative rounded-2xl overflow-hidden group cursor-pointer border border-white/10 hover:border-[#4A8EFA]/55 transition-all`}
     >
       {/* Native lazy-loading: off-screen card backgrounds (a few MB each) are
@@ -696,7 +735,9 @@ function ProjectImageTile({
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/10 group-hover:from-black/75 transition-all" />
       <div className="absolute top-3 right-3 z-10 flex items-center gap-2 text-white">
-        <ExternalLinkIcon className="opacity-55 group-hover:opacity-100 transition-opacity" />
+        {projectLinkFor(tile.project) && (
+          <ExternalLinkIcon className="opacity-55 group-hover:opacity-100 transition-opacity" />
+        )}
         <ActivityDot activity={tile.project.activity} />
       </div>
       <div className="absolute inset-0 p-4 sm:p-5 flex flex-col justify-end z-10">
@@ -733,7 +774,7 @@ function ProjectImageTile({
           </p>
         )}
       </div>
-    </a>
+    </ProjectTileRoot>
   );
 }
 
@@ -745,10 +786,8 @@ function ProjectVideoTile({
   span: string;
 }) {
   return (
-    <a
-      href={projectLinkFor(tile.project)}
-      target="_blank"
-      rel="noopener noreferrer"
+    <ProjectTileRoot
+      project={tile.project}
       className={`${span} relative rounded-2xl overflow-hidden group cursor-pointer border border-[#4A8EFA]/30 hover:border-[#4A8EFA]/70 transition-all`}
     >
       <LazyVideo
@@ -759,7 +798,9 @@ function ProjectVideoTile({
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
       <div className="absolute top-3 right-3 z-10 flex items-center gap-2 text-white">
-        <ExternalLinkIcon className="opacity-55 group-hover:opacity-100 transition-opacity" />
+        {projectLinkFor(tile.project) && (
+          <ExternalLinkIcon className="opacity-55 group-hover:opacity-100 transition-opacity" />
+        )}
         <ActivityDot activity={tile.project.activity} />
       </div>
       <div className="absolute inset-0 p-5 sm:p-6 flex flex-col justify-end z-10">
@@ -781,7 +822,7 @@ function ProjectVideoTile({
           </p>
         )}
       </div>
-    </a>
+    </ProjectTileRoot>
   );
 }
 

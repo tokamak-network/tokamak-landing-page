@@ -1,5 +1,4 @@
-import { listReports, getReportPath } from "@/app/lib/reports/listReports";
-import { parseReportDetail } from "@/app/lib/reports/parseReport";
+import { getLatestReportDetails } from "@/app/lib/reports/data";
 import { FALLBACK_REPORT } from "@/app/lib/reports/constants";
 
 function parseNum(s: string | undefined): number {
@@ -61,6 +60,20 @@ const REPO_DESCRIPTIONS: Record<string, string> = {
   "trust-claim": "Claims verification app with agent tooling and MCP server",
   "zk-card-wallet": "Card-backed wallet with JCOP signing and ZK circuits",
 };
+
+/**
+ * Repos that are private on GitHub (404 for visitors). The card stays, but the
+ * link is dropped. Applied after merging the reports, so it survives every
+ * regeneration of reports-data.json.
+ */
+const PRIVATE_REPOS = new Set([
+  "llm-api-gateway",
+  "oracle-battle",
+  "oracle-exchange",
+  "oracle-sdk",
+  "sheriff",
+  "trust-claim",
+]);
 
 /** Strip placeholder descriptions like "{name} component" */
 function resolveDescription(name: string, description: string): string {
@@ -127,17 +140,9 @@ const FALLBACK_DATA: EcosystemData = {
 /** Merge latest 2 reports: combine categories, deduplicate repos by name */
 export async function getEcosystemData(): Promise<EcosystemData> {
   try {
-    const metas = listReports();
-    if (metas.length === 0) throw new Error("No reports");
-
-    // Parse up to 2 latest reports
-    const details = metas.slice(0, 2).map((meta) => {
-      const filePath = getReportPath(meta.slug);
-      if (!filePath) return null;
-      return parseReportDetail(filePath, meta);
-    }).filter((d): d is NonNullable<typeof d> => d !== null);
-
-    if (details.length === 0) throw new Error("No report files");
+    // Latest 2 reports, parsed at build time (scripts/generate-reports-data.ts)
+    const details = getLatestReportDetails(2);
+    if (details.length === 0) throw new Error("No reports");
 
     // Merge categories from all reports, deduplicating repos by name
     const catMap = new Map<string, {
@@ -180,6 +185,12 @@ export async function getEcosystemData(): Promise<EcosystemData> {
             if (!existing.githubUrl && r.githubUrl) existing.githubUrl = r.githubUrl;
           }
         }
+      }
+    }
+
+    for (const entry of catMap.values()) {
+      for (const repo of entry.repos.values()) {
+        if (PRIVATE_REPOS.has(repo.name.toLowerCase())) repo.githubUrl = "";
       }
     }
 

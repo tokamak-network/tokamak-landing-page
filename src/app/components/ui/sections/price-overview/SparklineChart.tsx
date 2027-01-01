@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { fmtUsdPrice } from "@/app/lib/price/format";
 
 const RANGES = ["24h", "7d", "30d", "90d", "1y"] as const;
 type Range = (typeof RANGES)[number];
@@ -18,14 +19,6 @@ interface Props {
   initialSeries: number[];
   /** Spot price used as a fallback when the upstream returned nothing. */
   currentUsd: number;
-}
-
-function fmtUsd(n: number) {
-  if (!Number.isFinite(n)) return "—";
-  return `$${n.toLocaleString(undefined, {
-    minimumFractionDigits: 4,
-    maximumFractionDigits: 4,
-  })}`;
 }
 
 /**
@@ -73,10 +66,15 @@ export default function SparklineChart({ initialSeries, currentUsd }: Props) {
 
   const first = data[0];
   const last = data[data.length - 1];
-  const change = first > 0 ? ((last - first) / first) * 100 : 0;
+  // NaN when the price is missing (data source down) — shown as "—", not 0%.
+  const change =
+    Number.isFinite(first) && Number.isFinite(last)
+      ? first > 0 ? ((last - first) / first) * 100 : 0
+      : NaN;
+  const hasChange = Number.isFinite(change);
   const positive = change >= 0;
-  const color = positive ? "#22C55E" : "#f87171";
-  const arrow = positive ? "▲" : "▼";
+  const color = !hasChange ? "#94a3b8" : positive ? "#22C55E" : "#f87171";
+  const arrow = !hasChange ? "" : positive ? "▲" : "▼";
 
   return (
     <div className="flex flex-col h-full w-full">
@@ -96,7 +94,7 @@ export default function SparklineChart({ initialSeries, currentUsd }: Props) {
             className="text-white leading-none tracking-tight tabular-nums"
             style={{ fontWeight: 800, fontSize: "clamp(20px, 2.4vw, 30px)" }}
           >
-            {fmtUsd(currentUsd)}
+            {fmtUsdPrice(currentUsd)}
           </div>
           <span
             className="text-[10px] sm:text-[11px] font-semibold tracking-tight"
@@ -106,7 +104,7 @@ export default function SparklineChart({ initialSeries, currentUsd }: Props) {
               fontFamily: "var(--font-geist-mono), monospace",
             }}
           >
-            {arrow} {Math.abs(change).toFixed(2)}%{" "}
+            {arrow} {hasChange ? `${Math.abs(change).toFixed(2)}%` : "—"}{" "}
             <span className="text-white/45 ml-0.5">vs start</span>
           </span>
         </div>
@@ -177,7 +175,7 @@ export default function SparklineChart({ initialSeries, currentUsd }: Props) {
                       boxShadow: `0 8px 20px -8px rgba(0,0,0,0.6), 0 0 12px ${color}33`,
                     }}
                   >
-                    <div style={{ color }}>{fmtUsd(v)}</div>
+                    <div style={{ color }}>{fmtUsdPrice(v)}</div>
                   </div>
                 );
               }}

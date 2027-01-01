@@ -15,7 +15,7 @@ import LatestFeed from "./components/ui/sections/latest-feed";
 import Community from "./components/ui/sections/community";
 import Footer from "./components/ui/footer";
 import SectionHud from "./components/ui/section-hud";
-import { listReports } from "@/app/lib/reports/listReports";
+import { listReports } from "@/app/lib/reports/data";
 
 const SECTIONS = [
   { id: "hero", label: "Intro", index: 1 },

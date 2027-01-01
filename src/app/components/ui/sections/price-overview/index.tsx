@@ -1,4 +1,6 @@
+import { PHASE_PRODUCTION_BUILD } from "next/constants";
 import { fetchPriceDatas } from "@/app/api/price";
+import { fmtKrwPrice, fmtPct, fmtUsdPrice, pctChange } from "@/app/lib/price/format";
 import { LINKS } from "@/app/constants/links";
 import LazyVideo from "@/app/components/shared/LazyVideo";
 import InfoBadgeClient from "./InfoBadge";
@@ -19,6 +21,8 @@ interface PriceData {
   circulatingSupply: number;
   /** Upbit-standard circulating (totalSupply minus DAO-held). */
   circulatingSuupplyUpbitStandard: number;
+  /** YYYY-MM-DD the supply file was actually generated; "" if unknown. */
+  supplyAsOf: string;
   burnedSupply: number;
   stakedVolume: number;
   stakedVolumeUSD: number;
@@ -72,13 +76,7 @@ const METRIC_TOOLTIPS: Record<string, string> = {
 };
 
 function fmtMoney(n: number, currency: "USD" | "KRW" = "USD"): string {
-  if (!Number.isFinite(n)) return "—";
-  const sym = currency === "USD" ? "$" : "₩";
-  const fixed = currency === "USD" ? 4 : 0;
-  return `${sym}${n.toLocaleString(undefined, {
-    minimumFractionDigits: 0,
-    maximumFractionDigits: fixed,
-  })}`;
+  return currency === "USD" ? fmtUsdPrice(n) : fmtKrwPrice(n);
 }
 
 function fmtCompactUSD(n: number): string {
@@ -98,9 +96,49 @@ function fmtCompactToken(n: number): string {
   return n.toLocaleString();
 }
 
-function pctChange(current: number, base: number): number {
-  if (!base) return 0;
-  return ((current - base) / base) * 100;
+/** Safe number for CSS sizes / SVG geometry: missing values draw as empty. */
+function orZero(n: number): number {
+  return Number.isFinite(n) ? n : 0;
+}
+
+/** Every metric missing — renders the page with "—" placeholders. */
+const MISSING_PRICE_DATA: PriceData = {
+  tonPrice: {
+    current: { usd: NaN, krw: NaN },
+    opening: { usd: NaN, krw: NaN },
+    closing: { usd: NaN, krw: NaN },
+  },
+  priceHistoryUSD: [],
+  marketCap: NaN,
+  tradingVolumeUSD: NaN,
+  fullyDilutedValuation: NaN,
+  totalSupply: NaN,
+  circulatingSupply: NaN,
+  circulatingSuupplyUpbitStandard: NaN,
+  supplyAsOf: "",
+  burnedSupply: NaN,
+  stakedVolume: NaN,
+  stakedVolumeUSD: NaN,
+  DAOStakedVolume: NaN,
+  DAOStakedVolumeUSD: NaN,
+  vestedSupply: NaN,
+  vestedSupplyUSD: NaN,
+  liquidity: { c1: NaN, c2: NaN, c3: NaN },
+  liquidityUSD: { c1: NaN, c2: NaN, c3: NaN },
+};
+
+async function loadPriceData(): Promise<PriceData> {
+  try {
+    return (await fetchPriceDatas()) as PriceData;
+  } catch (error) {
+    // At runtime, rethrow: an ISR re-render that throws keeps serving the last
+    // good page, so a short Upbit/FX outage never caches an empty dashboard.
+    // During `next build` there is no previous page — render "—" placeholders
+    // instead of failing the whole build; ISR refreshes it within `revalidate`.
+    if (process.env.NEXT_PHASE !== PHASE_PRODUCTION_BUILD) throw error;
+    console.error("[price] data unavailable at build time, using placeholders:", error);
+    return MISSING_PRICE_DATA;
+  }
 }
 
 /**
@@ -115,16 +153,15 @@ function InfoBadge({ label }: { label: string }) {
 }
 
 export default async function PriceOverview() {
-  const data = (await fetchPriceDatas()) as PriceData;
+  const data = await loadPriceData();
 
   const change24h = pctChange(
     data.tonPrice.current.usd,
     data.tonPrice.closing.usd
   );
   const changePositive = change24h >= 0;
-  const stakeRatio = data.totalSupply
-    ? (data.stakedVolume / data.totalSupply) * 100
-    : 0;
+  const stakeRatio =
+    data.totalSupply > 0 ? (data.stakedVolume / data.totalSupply) * 100 : NaN;
 
   return (
     <div
@@ -164,8 +201,9 @@ function PriceHero({
   change24h: number;
   positive: boolean;
 }) {
-  const arrow = positive ? "▲" : "▼";
-  const changeColor = positive ? "#4ade80" : "#f87171";
+  const hasChange = Number.isFinite(change24h);
+  const arrow = !hasChange ? "" : positive ? "▲" : "▼";
+  const changeColor = !hasChange ? "#94a3b8" : positive ? "#4ade80" : "#f87171";
   return (
     <section className="relative w-full lg:min-h-[88vh] bg-[#02040a] overflow-hidden">
       {/* Ambient glow — same Tokamak blue as ZkHero */}
@@ -279,7 +317,7 @@ function PriceHero({
               textShadow: `0 0 10px ${changeColor}55`,
             }}
           >
-            {arrow} {Math.abs(change24h).toFixed(2)}%
+            {arrow} {fmtPct(Math.abs(change24h), 2)}
           </span>
           <span
             className="text-white/45 text-xs sm:text-[13px] tracking-[0.18em] uppercase"
@@ -300,7 +338,7 @@ function PriceHero({
           <dd className="text-[12.5px] sm:text-[13.5px] text-white/85 leading-snug">
             Etherscan
             <span className="text-white/25 mx-2">·</span>
-            Tokamak supply API
+            TON-total-supply data
             <span className="text-white/25 mx-2">·</span>
             Upbit feed
           </dd>
@@ -495,7 +533,11 @@ function PriceSection({
         <SolidMetric
           label="Market Cap"
           value={fmtCompactUSD(data.marketCap)}
-          sub="circulating × price"
+          sub={
+            data.supplyAsOf
+              ? `circulating × price · supply as of ${data.supplyAsOf}`
+              : "circulating × price"
+          }
           palette={1}
           span="col-span-3 row-span-1 sm:col-span-2"
         />
@@ -503,7 +545,11 @@ function PriceSection({
         <SolidMetric
           label="Fully Diluted Valuation"
           value={fmtCompactUSD(data.fullyDilutedValuation)}
-          sub="all supply × price"
+          sub={
+            data.supplyAsOf
+              ? `total supply × price · supply as of ${data.supplyAsOf}`
+              : "all supply × price"
+          }
           palette={2}
           span="col-span-3 row-span-1 sm:col-span-2"
         />
@@ -537,7 +583,7 @@ function PriceSection({
    2. SUPPLY — full-width segmented bar + 4 distribution cards.
    ============================================================ */
 function SupplySection({ data }: { data: PriceData }) {
-  const total = data.totalSupply || 1;
+  const total = data.totalSupply > 0 ? data.totalSupply : NaN;
   // Segmented bar slices: Circulating · Locked (Staked + DAO) · Burned · Other
   const lockedTotal = data.stakedVolume + data.DAOStakedVolume;
   const accountedFor =
@@ -592,6 +638,14 @@ function SupplySection({ data }: { data: PriceData }) {
             span="min-h-[170px]"
           />
         </div>
+        <p
+          className="text-white/45 text-[11px] sm:text-xs tracking-wide"
+          style={{ fontFamily: "var(--font-geist-mono), monospace" }}
+        >
+          {data.supplyAsOf
+            ? `Supply data as of ${data.supplyAsOf} (snapshot, not live) · price is real-time`
+            : "Supply data unavailable"}
+        </p>
       </div>
     </SectionShell>
   );
@@ -610,7 +664,7 @@ function LockedSection({
   // All percentages use Total Supply as the denominator (same basis as the
   // Supply section above), so a chamber's fill height is directly readable
   // as "share of total TON locked here".
-  const total = data.totalSupply > 0 ? data.totalSupply : 1;
+  const total = data.totalSupply > 0 ? data.totalSupply : NaN;
 
   const vaults = [
     {
@@ -810,7 +864,7 @@ function VaultPillar({
   color: string;
   ceiling: number;
 }) {
-  const fill = ceiling > 0 ? Math.min(1, value / ceiling) : 0;
+  const fill = ceiling > 0 ? Math.min(1, value / ceiling) : NaN;
 
   return (
     <div
@@ -825,7 +879,7 @@ function VaultPillar({
         aria-hidden
         className="absolute inset-x-0 bottom-0 transition-[height] duration-700"
         style={{
-          height: `${fill * 100}%`,
+          height: `${orZero(fill) * 100}%`,
           background: `linear-gradient(180deg, ${color}3a 0%, ${color}22 60%, ${color}10 100%)`,
         }}
       />
@@ -833,7 +887,7 @@ function VaultPillar({
         aria-hidden
         className="absolute inset-x-0 h-[2px] transition-[bottom] duration-700"
         style={{
-          bottom: `${fill * 100}%`,
+          bottom: `${orZero(fill) * 100}%`,
           background: color,
           boxShadow: `0 0 14px ${color}, 0 0 4px ${color}`,
         }}
@@ -854,7 +908,7 @@ function VaultPillar({
           className="text-[10px] tracking-[0.28em] uppercase text-white/40 font-semibold"
           style={{ fontFamily: "var(--font-geist-mono), monospace" }}
         >
-          {(fill * 100).toFixed(1)}%
+          {fmtPct(fill * 100, 1)}
         </span>
       </div>
 
@@ -1018,7 +1072,8 @@ function GaugeWidget({
   const START = -225; // 270° arc starting bottom-left
   const END = 45;
   const SWEEP = END - START;
-  const valueDeg = START + (Math.min(100, Math.max(0, value)) / 100) * SWEEP;
+  const valueDeg =
+    START + (Math.min(100, Math.max(0, orZero(value))) / 100) * SWEEP;
 
   const polar = (deg: number) => {
     const rad = (deg * Math.PI) / 180;
@@ -1055,15 +1110,17 @@ function GaugeWidget({
             fill="none"
             strokeLinecap="round"
           />
-          {/* Value arc */}
-          <path
-            d={arc(startPt, valuePt, valueDeg - START)}
-            stroke={color}
-            strokeWidth="16"
-            fill="none"
-            strokeLinecap="round"
-            style={{ filter: `drop-shadow(0 0 8px ${color})` }}
-          />
+          {/* Value arc (omitted when the value is missing) */}
+          {Number.isFinite(value) && (
+            <path
+              d={arc(startPt, valuePt, valueDeg - START)}
+              stroke={color}
+              strokeWidth="16"
+              fill="none"
+              strokeLinecap="round"
+              style={{ filter: `drop-shadow(0 0 8px ${color})` }}
+            />
+          )}
         </svg>
         {/* Center value */}
         <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none mt-2">
@@ -1071,7 +1128,7 @@ function GaugeWidget({
             className="text-white leading-none tracking-tight"
             style={{ fontWeight: 900, fontSize: "clamp(28px, 4vw, 52px)" }}
           >
-            {value.toFixed(1)}%
+            {fmtPct(value, 1)}
           </div>
           <div
             className="mt-2 text-[8.5px] sm:text-[9.5px] tracking-[0.28em] uppercase text-white/55"
@@ -1206,11 +1263,11 @@ function SupplyBar({
               key={s.id}
               className="h-full transition-all"
               style={{
-                width: `${pct}%`,
+                width: `${orZero(pct)}%`,
                 background: `linear-gradient(90deg, ${s.color}cc 0%, ${s.color}88 100%)`,
                 boxShadow: `inset 0 0 12px ${s.color}66`,
               }}
-              title={`${s.label} · ${pct.toFixed(2)}%`}
+              title={`${s.label} · ${fmtPct(pct, 2)}`}
             />
           );
         })}
@@ -1228,7 +1285,7 @@ function SupplyBar({
             />
             <span className="text-white/70">{s.label}</span>
             <span className="text-white/40 tabular-nums">
-              {((s.value / total) * 100).toFixed(1)}%
+              {fmtPct((s.value / total) * 100, 1)}
             </span>
           </li>
         ))}

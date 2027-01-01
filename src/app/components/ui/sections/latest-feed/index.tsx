@@ -1,5 +1,4 @@
-import { listReports, getReportPath } from "@/app/lib/reports/listReports";
-import { parseReportSummary } from "@/app/lib/reports/parseReport";
+import { getReportSummaries } from "@/app/lib/reports/data";
 import LatestFeedClient from "./LatestFeedClient";
 import type { FeedItem } from "./types";
 import type { ReportSummary } from "@/app/lib/reports/types";
@@ -39,16 +38,7 @@ function reportToFeedItem(report: ReportSummary): FeedItem {
 }
 
 function loadReportFeedItems(): FeedItem[] {
-  const metas = listReports();
-  const reports: ReportSummary[] = metas
-    .map((meta) => {
-      const filePath = getReportPath(meta.slug);
-      if (!filePath) return null;
-      return parseReportSummary(filePath, meta);
-    })
-    .filter((r): r is ReportSummary => r !== null);
-
-  return reports.map(reportToFeedItem);
+  return getReportSummaries().map(reportToFeedItem);
 }
 
 export default function LatestFeed() {

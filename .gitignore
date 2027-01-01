@@ -46,3 +46,11 @@ next-env.d.ts
 
 # local video re-encode backups (not deployed)
 _video_originals_backup/
+
+# build-time report snapshot (scripts/generate-reports-data.ts)
+/src/app/lib/reports/generated/
+
+# Cloudflare / OpenNext
+.open-next
+.wrangler
+.dev.vars*

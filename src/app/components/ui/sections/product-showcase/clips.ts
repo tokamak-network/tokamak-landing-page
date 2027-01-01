@@ -28,18 +28,6 @@ export const SHOWCASE_CLIPS: ShowcaseClip[] = [
     tags: ["L2", "Rollups", "Launchpad"],
   },
   {
-    id: "tonnel",
-    name: "Tonnel",
-    category: "ZK Privacy",
-    description:
-      "Private-state transfers — send confidential private-state notes secured by the Tokamak zk-EVM.",
-    url: "https://airdrop.tonnel.io/",
-    color: "#3b82f6",
-    videoMp4: "/showcase/tonnel.mp4",
-    poster: "/showcase/tonnel-poster.jpg",
-    tags: ["ZK", "Private State", "Confidential"],
-  },
-  {
     id: "tokagent",
     name: "Tokagent",
     category: "AI Agent",

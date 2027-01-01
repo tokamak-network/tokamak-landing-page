@@ -13,6 +13,8 @@ TON token contract: 0x2be5e8c109e2197D077D13A82dAead6a9b3433C5 (Ethereum Mainnet
 - [Technical Documentation](https://docs.tokamak.network): Official docs covering architecture, guides, and API references
 - [Get TON](https://docs.tokamak.network/home/information/get-ton): How to acquire and use TON tokens
 - [Rollup Hub](https://rolluphub.tokamak.network/): Deploy and manage your own L2 rollup chain
+- [Staking App](https://staking.tokamak.network): Stake TON and earn seigniorage rewards
+- [DAO App](https://dao.tokamak.network): On-chain governance proposals and voting
 
 ## Developer Resources
 
@@ -66,7 +68,7 @@ TON token contract: 0x2be5e8c109e2197D077D13A82dAead6a9b3433C5 (Ethereum Mainnet
 - [sigil-voting](https://github.com/tokamak-network/sigil-voting): On-chain voting system
 - [ETH-RPG](https://github.com/tokamak-network/ETH-RPG): Ethereum RPG game
 - [nftgame-zk-dex](https://github.com/tokamak-network/nftgame-zk-dex): NFT gaming with ZK DEX integration
-- [sheriff](https://github.com/tokamak-network/sheriff): Security monitoring component
+- sheriff (private repository): Security monitoring component
 - [ECO-notion-migrator](https://github.com/tokamak-network/ECO-notion-migrator): Ecosystem data migration tool
 - [hr-candidate-screening](https://github.com/tokamak-network/hr-candidate-screening): HR candidate screening
 - [trh-sdk](https://github.com/tokamak-network/trh-sdk): SDK for deploying custom L2 rollups
